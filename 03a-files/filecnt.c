@@ -1,6 +1,43 @@
 #include <errno.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+int perrorf(const char *const fmt, ...) {
+	int errsv = errno, ret;
+	va_list args;
+	char *fmt_colon;
+	const size_t colon_space_len = 3; // colon + space + \0
+	size_t fmt_len = strlen(fmt), fmt_colon_len = fmt_len;
+
+	if (fmt_colon_len <= SIZE_MAX - colon_space_len)
+		fmt_colon_len += colon_space_len;
+	else
+		return -1;
+
+	fmt_colon = malloc(fmt_colon_len);
+	if (!fmt_colon)
+		return -1;
+
+#if 0
+	memcpy(fmt_colon, fmt, fmt_len);
+	strncat(fmt_colon, ": ", colon_space_len);
+#else
+	snprintf(fmt_colon, fmt_colon_len, "%s: ", fmt);
+#endif
+
+	va_start(args, fmt);
+	ret = vfprintf(stderr, fmt_colon, args);
+	errno = errsv;
+	perror(NULL);
+
+	free(fmt_colon);
+	va_end(args);
+	return ret;
+}
 
 int count_file(FILE *const stream, long key) {
 	int ret, cnt = 0;
@@ -36,8 +73,7 @@ int main(int argc, const char **argv) {
 		return EXIT_FAILURE;
 	}
 	if (errno != 0) {
-		fprintf(stderr, "%s: ", argv[1]);
-		perror("strtol");
+		perrorf("strtol: %s", argv[1]);
 		return EXIT_FAILURE;
 	}
 
@@ -45,8 +81,7 @@ int main(int argc, const char **argv) {
 		FILE *stream = fopen(argv[i], "r");
 		int stream_cnt;
 		if (!stream) {
-			fprintf(stderr, "%s: ", argv[i]);
-			perror("fopen");
+			perrorf("fopen: %s", argv[i]);
 			return EXIT_FAILURE;
 		}
 		stream_cnt = count_file(stream, key);
@@ -58,7 +93,7 @@ int main(int argc, const char **argv) {
 				"Warning: ignoring file %s due to its invalid content format\n",
 				argv[i]);
 		if (fclose(stream) == EOF) {
-			perror("fclose");
+			perrorf("fclose: %s", argv[i]);
 			return EXIT_FAILURE;
 		}
 	}
