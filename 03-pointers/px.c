@@ -61,19 +61,19 @@ static void mult_modNxN(unsigned (*const dst)[N], unsigned (*const A)[N],
 }
 
 void powNxN(unsigned (*A)[N], unsigned k, unsigned m) {
-	unsigned res[N][N] = {0}, res_cp[N][N], A_cp[N][N];
+	unsigned res[N][N] = {0}, buf[N][N];
 	assert(N > 0);
 	assert(m != 0);
 	identityNxN(res);
 	modNxN(A, A, m);
 	while (k) {
 		if (k & 1U) {
-			memcpy(res_cp, res, sizeof(res[0][0]) * N * N);
-			mult_modNxN(res, res_cp, A, m);
+			memcpy(buf, res, sizeof(res[0][0]) * N * N);
+			mult_modNxN(res, buf, A, m);
 		}
 		k >>= 1;
-		memcpy(A_cp, A, sizeof(A[0][0]) * N * N);
-		mult_modNxN(A, A_cp, A_cp, m);
+		memcpy(buf, A, sizeof(A[0][0]) * N * N);
+		mult_modNxN(A, buf, buf, m);
 	}
 	memcpy(A, res, sizeof(res[0][0]) * N * N);
 }
