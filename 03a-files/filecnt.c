@@ -1,40 +1,20 @@
+#include <assert.h>
 #include <errno.h>
 #include <stdarg.h>
-#include <stddef.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+
+#define PERRORF_BUF_N 256
 
 int perrorf(const char *const fmt, ...) {
 	int errsv = errno, ret;
+	char buf[PERRORF_BUF_N];
 	va_list args;
-	char *fmt_colon;
-	const size_t colon_space_len = 3; // colon + space + \0
-	size_t fmt_len = strlen(fmt), fmt_colon_len = fmt_len;
-
-	if (fmt_colon_len <= SIZE_MAX - colon_space_len)
-		fmt_colon_len += colon_space_len;
-	else
-		return -1;
-
-	fmt_colon = malloc(fmt_colon_len);
-	if (!fmt_colon)
-		return -1;
-
-#if 0
-	memcpy(fmt_colon, fmt, fmt_len);
-	strncat(fmt_colon, ": ", colon_space_len);
-#else
-	snprintf(fmt_colon, fmt_colon_len, "%s: ", fmt);
-#endif
-
+	assert(PERRORF_BUF_N > 0);
 	va_start(args, fmt);
-	ret = vfprintf(stderr, fmt_colon, args);
+	ret = vsnprintf(buf, PERRORF_BUF_N, fmt, args);
 	errno = errsv;
-	perror(NULL);
-
-	free(fmt_colon);
+	perror(buf);
 	va_end(args);
 	return ret;
 }
