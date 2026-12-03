@@ -1,20 +1,57 @@
-#include <assert.h>
+#define PERRORF_USE_BUF
+
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef PERRORF_USE_BUF
+#include <assert.h>
 
 #define PERRORF_BUF_N 256
+#else
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#endif
 
 int perrorf(const char *const fmt, ...) {
 	int errsv = errno, ret;
-	char buf[PERRORF_BUF_N];
 	va_list args;
+#ifdef PERRORF_USE_BUF
+	char buf[PERRORF_BUF_N];
 	assert(PERRORF_BUF_N > 0);
 	va_start(args, fmt);
 	ret = vsnprintf(buf, PERRORF_BUF_N, fmt, args);
 	errno = errsv;
 	perror(buf);
+#else
+	char *fmt_colon;
+	const size_t colon_len = 3; // colon + space + terminating null byte
+	size_t fmt_len = strlen(fmt), fmt_colon_len = fmt_len;
+
+	if (fmt_colon_len <= SIZE_MAX - colon_len)
+		fmt_colon_len += colon_len;
+	else
+		return -1;
+
+	fmt_colon = malloc(fmt_colon_len);
+	if (!fmt_colon)
+		return -1;
+
+#if 0
+	memcpy(fmt_colon, fmt, fmt_len);
+	strncat(fmt_colon, ": ", colon_len);
+#else
+	snprintf(fmt_colon, fmt_colon_len, "%s: ", fmt);
+#endif
+
+	va_start(args, fmt);
+	ret = vfprintf(stderr, fmt_colon, args);
+	errno = errsv;
+	perror(NULL);
+
+	free(fmt_colon);
+#endif
 	va_end(args);
 	return ret;
 }
