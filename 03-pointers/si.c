@@ -91,6 +91,7 @@ int main(void) {
 		fputs("Invalid start of unsorted area. Input one non-negative integer "
 			  "less than the length\n",
 			  stderr);
+		free(arr);
 		return 1;
 	}
 
