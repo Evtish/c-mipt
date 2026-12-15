@@ -30,16 +30,16 @@
 // 0 0 0 136 144 0 176 0 233 0 0 0 0 390 396 0 0 451 462 462 479 0 488 0 533 544
 // 0 575 584 0 0 666 0 716 0 757 0 767 819 0
 
+// #define CONTEST
+
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-#define N 8
-
 struct list_t {
 	struct list_t *next;
-	int data;
+	unsigned int data;
 };
 
 struct buckets_t {
@@ -56,23 +56,7 @@ static void list_free(const struct list_t *top) {
 	}
 }
 
-#if 0
-static struct list_t *list_init(size_t n) {
-	struct list_t *top = NULL, *next;
-	for (; n > 0; --n) {
-		next = top;
-		top = calloc(1, sizeof(*top));
-		if (!top) {
-			list_free(top);
-			return NULL;
-		}
-		top->next = next;
-	}
-	return top;
-}
-#endif
-
-static int list_push(struct list_t **top, int data) {
+static int list_push(struct list_t **top, unsigned int data) {
 	struct list_t *node = malloc(sizeof(*node));
 	if (!node)
 		return -1;
@@ -82,7 +66,7 @@ static int list_push(struct list_t **top, int data) {
 	return 0;
 }
 
-static int list_insert(struct list_t *after, int data) {
+static int list_insert(struct list_t *after, unsigned int data) {
 	struct list_t *node;
 	assert(after);
 	node = malloc(sizeof(*node));
@@ -94,98 +78,58 @@ static int list_insert(struct list_t *after, int data) {
 	return 0;
 }
 
-static int arr_amplitude(const int *arr, size_t n) {
-	int arr_min, arr_max;
+static unsigned int get_arrmax(const unsigned int *arr, size_t n) {
+	unsigned int arrmax;
 	assert(n > 0);
-	assert(arr);
-	arr_min = arr_max = arr[0];
-	for (--n; n > 0; --n) {
-		if (arr[n] < arr_min)
-			arr_min = arr[n];
-		if (arr[n] > arr_max)
-			arr_max = arr[n];
-	}
-#if 0
-	return arr_max - arr_min;
-#else
-	return arr_max;
-#endif
+	arrmax = arr[0];
+	for (--n; n > 0; --n)
+		if (arr[n] > arrmax)
+			arrmax = arr[n];
+	return arrmax;
 }
 
-#if 0
-static size_t buckets_get_interval(const int *arr, size_t n) {
-	int amp;
-	assert(n > 0);
-	amp = arr_amplitude(arr, n);
-	assert(amp > 0);
-#if 0
-	if (amp < n)
-		return n / amp + ((n % amp) != 0);
-#endif
-	return amp / n + ((amp % n) != 0);
+static size_t buckets_get_interval(const unsigned int *arr, size_t n) {
+	unsigned int arrmax, interval;
+	if (n < 1)
+		return 0;
+	arrmax = get_arrmax(arr, n);
+	interval = (arrmax + 1) / n + (((arrmax + 1) % n) != 0);
+	assert(interval > 0);
+	return interval;
 }
-#endif
 
 static void buckets_free(const struct buckets_t *buc) {
 	for (size_t i = 0; i < buc->n; ++i)
 		list_free(buc->data[i]);
+	free(buc->data);
 	free((void *)buc);
 }
 
-static struct buckets_t *buckets_init(int *arr, size_t n) {
-	int amp;
+static struct buckets_t *buckets_init(const unsigned int *arr, size_t n) {
 	// TODO: Or add it to parameters?
 	struct buckets_t *buc = calloc(1, sizeof(*buc));
 	if (!buc)
 		return NULL;
-#if 1
-	assert(n > 0);
-	amp = arr_amplitude(arr, n);
-#if 0
-	if (amp < n)
-		buc->interval = n / amp + ((n % amp) != 0);
-	else
-#endif
-	buc->interval = amp / n + ((amp % n) != 0);
-	assert(buc->interval > 0);
-	buc->n = (n < buc->interval) ? n : buc->interval;
-#else
 	buc->interval = buckets_get_interval(arr, n);
 	buc->n = n;
-#endif
-#if 0
-	for (--n; n >= 0; --n) {
-		buc->data[n] = list_init(buc->interval);
-		if (!(buc->data[n]) && buc->interval > 0) {
-			buckets_free(buc);
-			return NULL;
-		}
-	}
-#endif
-#if 1
-	buc->data = calloc(buc->n, sizeof(*(buc->data))); // TODO: Fix memory leak.
+	buc->data = calloc(buc->n, sizeof(*(buc->data)));
 	if (!(buc->data)) {
 		free(buc);
 		return NULL;
 	}
-#endif
 	return buc;
 }
 
-static int buckets_fill(struct buckets_t *buc, const int *arr, size_t n) {
+static int buckets_fill(struct buckets_t *buc, const unsigned int *arr,
+						size_t n) {
 	assert(buc);
 	assert(arr);
 	if (buc->n < 1 || n < 1)
 		return 0;
 	assert(buc->interval > 0);
 	for (size_t i = 0; i < n; ++i) {
-		int arr_min = 0;
-		size_t bucket_i = (arr[i] + arr_min) / buc->interval - arr_min;
+		size_t bucket_i = arr[i] / buc->interval;
 		struct list_t *node;
-#if 0
-		printf("%zu %d %zu %zu %zu\n", i, arr[i], buc->interval, bucket_i,
-			   buc->n);
-#endif
 		assert(bucket_i < buc->n);
 		if (!(buc->data[bucket_i]) || buc->data[bucket_i]->data >= arr[i]) {
 			if (list_push(&(buc->data[bucket_i]), arr[i]) == -1)
@@ -201,7 +145,9 @@ static int buckets_fill(struct buckets_t *buc, const int *arr, size_t n) {
 	return 0;
 }
 
-static void buckets_to_array(const struct buckets_t *buc, int *arr, size_t n) {
+#ifndef CONTEST
+static void buckets_to_array(const struct buckets_t *buc, unsigned int *arr,
+							 size_t n) {
 	assert(buc);
 	assert(arr);
 	if (buc->n < 1 || n < 1)
@@ -215,36 +161,74 @@ static void buckets_to_array(const struct buckets_t *buc, int *arr, size_t n) {
 		}
 	}
 }
+#endif
 
 static void buckets_print(const struct buckets_t *buc) {
+	if (!buc)
+		return;
 	for (size_t i = 0; i < buc->n; ++i) {
 		struct list_t *node = buc->data[i];
 		while (node) {
-			printf("%d ", node->data);
+			printf("%u ", node->data);
 			node = node->next;
 		}
 		fputs("0 ", stdout);
 	}
-	fputc('\n', stdout);
+	if (buc->n > 0)
+		fputc('\n', stdout);
 }
 
 int main(void) {
-	int nums[N] = {126, 348, 343, 432, 316, 171, 556, 670};
-	struct buckets_t *buc = buckets_init(nums, N);
-	if (!buc && N > 0) {
-		perror("buckets_init");
+	size_t n, i;
+	unsigned int *arr;
+	struct buckets_t *buc;
+
+	if (scanf("%zu", &n) != 1) {
+		fputs("Invalid array length. Input one non-negative integer\n", stderr);
 		return 1;
 	}
-	if (buckets_fill(buc, nums, N) == -1) {
+
+	arr = calloc(n, sizeof(*arr));
+	if (!arr) {
+		perror("calloc");
+		return 1;
+	}
+
+	for (i = 0; i < n; ++i) {
+		if (scanf("%u", &arr[i]) != 1) {
+			fputs("Invalid array element. Input one integer\n", stderr);
+			free(arr);
+			return 1;
+		}
+	}
+
+	buc = buckets_init(arr, n);
+	if (!buc && n > 0) {
+		perror("buckets_init");
+		free(arr);
+		return 1;
+	}
+
+	if (buckets_fill(buc, arr, n) == -1) {
 		perror("buckets_init");
 		buckets_free(buc);
+		free(arr);
 		return 1;
 	}
 	buckets_print(buc);
-	buckets_to_array(buc, nums, N);
-	for (size_t i = 0; i < N; ++i)
-		printf("%d ", nums[i]);
-	fputc('\n', stdout);
+
+#ifndef CONTEST
+	buckets_to_array(buc, arr, n);
+	for (i = 0; i < n; ++i) {
+		if (i > 0)
+			assert(arr[i] >= arr[i - 1]);
+		printf("%u ", arr[i]);
+	}
+	if (n > 0)
+		fputc('\n', stdout);
+#endif
+
 	buckets_free(buc);
+	free(arr);
 	return 0;
 }

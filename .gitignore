@@ -1,5 +1,6 @@
 **/vgcore*
 **/test.c
+**/tests/
 **/build/
 .vs/
 .vscode/
