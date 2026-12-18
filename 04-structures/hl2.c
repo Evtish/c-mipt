@@ -29,3 +29,42 @@
 // Пример 3
 // Входной список: 2 → 4 → 6 → 4 → 6 → ...
 // Выход: 2
+
+#ifndef CONTEST
+struct node_t {
+	struct node_t *next;
+	int data;
+};
+#endif
+
+static int is_power_of_two(int n) { return (n & (n - 1)) == 0; }
+
+#ifdef CONTEST
+int loop_len(struct node_t *top) {
+#else
+int loop_len(const struct node_t *top) {
+#endif
+	const struct node_t *rabbit, *turtle;
+	int i, len;
+	if (top && top->next == top)
+		return 1;
+	rabbit = turtle = top;
+	i = len = 0;
+	while (top) {
+		top = top->next;
+		++i;
+		++len;
+		rabbit = top;
+		if (rabbit == turtle)
+			return len;
+		if (is_power_of_two(i)) {
+			turtle = rabbit;
+			len = 0;
+		}
+	}
+	return 0;
+}
+
+#ifndef CONTEST
+int main(void) { return 0; }
+#endif

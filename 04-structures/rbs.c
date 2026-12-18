@@ -30,7 +30,7 @@
 // 0 0 0 136 144 0 176 0 233 0 0 0 0 390 396 0 0 451 462 462 479 0 488 0 533 544
 // 0 575 584 0 0 666 0 716 0 757 0 767 819 0
 
-// #define CONTEST
+#define CONTEST
 
 #include <assert.h>
 #include <stddef.h>
@@ -78,6 +78,17 @@ static int list_insert(struct list_t *after, unsigned int data) {
 	return 0;
 }
 
+#ifndef NDEBUG
+static size_t list_length(const struct list_t *top) {
+	size_t length = 0;
+	while (top) {
+		++length;
+		top = top->next;
+	}
+	return length;
+}
+#endif
+
 static unsigned int get_arrmax(const unsigned int *arr, size_t n) {
 	unsigned int arrmax;
 	assert(n > 0);
@@ -88,12 +99,13 @@ static unsigned int get_arrmax(const unsigned int *arr, size_t n) {
 	return arrmax;
 }
 
+// TODO: for signed integers it should return arrmax - arrmin
 static size_t buckets_get_interval(const unsigned int *arr, size_t n) {
 	unsigned int arrmax, interval;
 	if (n < 1)
 		return 0;
 	arrmax = get_arrmax(arr, n);
-	interval = (arrmax + 1) / n + (((arrmax + 1) % n) != 0);
+	interval = arrmax / n + ((arrmax % n) != 0);
 	assert(interval > 0);
 	return interval;
 }
@@ -131,7 +143,7 @@ static int buckets_fill(struct buckets_t *buc, const unsigned int *arr,
 		size_t bucket_i = arr[i] / buc->interval;
 		struct list_t *node;
 		assert(bucket_i < buc->n);
-		if (!(buc->data[bucket_i]) || buc->data[bucket_i]->data >= arr[i]) {
+		if (!(buc->data[bucket_i]) || arr[i] < buc->data[bucket_i]->data) {
 			if (list_push(&(buc->data[bucket_i]), arr[i]) == -1)
 				return -1;
 			continue;
@@ -160,6 +172,16 @@ static void buckets_to_array(const struct buckets_t *buc, unsigned int *arr,
 			++j;
 		}
 	}
+}
+#endif
+
+#ifndef NDEBUG
+size_t buckets_length(const struct buckets_t *buc) {
+	size_t length = 0;
+	for (size_t i = 0; i < buc->n; ++i) {
+		length += list_length(buc->data[i]);
+	}
+	return length;
 }
 #endif
 
@@ -215,6 +237,8 @@ int main(void) {
 		free(arr);
 		return 1;
 	}
+	assert(buckets_length(buc) == n);
+
 	buckets_print(buc);
 
 #ifndef CONTEST
