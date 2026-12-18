@@ -36,3 +36,41 @@
 // Входная функция: f(x) = (3 * x + 2) % 5 + 4
 // Генерируемая последовательность: 0, 6, 4, 8, 5, 6 ...
 // Выход: 4
+
+#ifndef CONTEST
+#include <stdio.h>
+
+typedef int (*generator_t)(int);
+#endif
+
+static int is_power_of_two(int n) { return (n & (n - 1)) == 0; }
+
+// TODO: Figure out that thing about two iterations
+#ifdef CONTEST
+unsigned cycle_len(generator_t gen) {
+#else
+unsigned int cycle_len(const generator_t gen) {
+#endif
+	int rabbit = gen(0), turtle = rabbit;
+	int len = 0;
+	for (int i = 1;; ++i) {
+		++len;
+		rabbit = gen(rabbit);
+		if (rabbit == turtle)
+			return len;
+		if (is_power_of_two(i)) {
+			turtle = rabbit;
+			len = 0;
+		}
+	}
+	return 0;
+}
+
+#ifndef CONTEST
+static int gen(int x) { return (3 * x + 2) % 5 + 4; }
+
+int main(void) {
+	printf("%d\n", cycle_len(gen));
+	return 0;
+}
+#endif
