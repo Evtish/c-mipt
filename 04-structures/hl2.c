@@ -44,23 +44,18 @@ int loop_len(struct node_t *top) {
 #else
 int loop_len(const struct node_t *top) {
 #endif
-	const struct node_t *rabbit, *turtle;
-	int i, len;
-	if (top && top->next == top)
-		return 1;
-	rabbit = turtle = top;
-	i = len = 0;
-	while (top) {
-		top = top->next;
-		++i;
-		++len;
-		rabbit = top;
+	const struct node_t *rabbit = top, *turtle = top;
+	int i = 1, len = 1;
+	while (rabbit) {
+		rabbit = rabbit->next;
 		if (rabbit == turtle)
 			return len;
 		if (is_power_of_two(i)) {
 			turtle = rabbit;
 			len = 0;
 		}
+		++i;
+		++len;
 	}
 	return 0;
 }

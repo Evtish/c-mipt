@@ -49,15 +49,14 @@ static int list_is_a_loop(struct node_t *top) {
 static int list_is_a_loop(const struct node_t *top) {
 #endif
 	const struct node_t *rabbit = top, *turtle = top;
-	size_t i = 0;
-	while (top) {
-		top = top->next;
-		++i;
-		rabbit = top;
+	size_t i = 1;
+	while (rabbit) {
+		rabbit = rabbit->next;
 		if (rabbit == turtle)
 			return 1;
 		if (is_power_of_two(i))
 			turtle = rabbit;
+		++i;
 	}
 	return 0;
 }

@@ -45,16 +45,14 @@ typedef int (*generator_t)(int);
 
 static int is_power_of_two(int n) { return (n & (n - 1)) == 0; }
 
-// TODO: Figure out that thing about two iterations
 #ifdef CONTEST
-unsigned cycle_len(generator_t gen) {
+static unsigned cycle_len(generator_t gen) {
 #else
-unsigned int cycle_len(const generator_t gen) {
+static unsigned int cycle_len(const generator_t gen) {
 #endif
 	int rabbit = gen(0), turtle = rabbit;
-	int len = 0;
+	int len = 1;
 	for (int i = 1;; ++i) {
-		++len;
 		rabbit = gen(rabbit);
 		if (rabbit == turtle)
 			return len;
@@ -62,6 +60,7 @@ unsigned int cycle_len(const generator_t gen) {
 			turtle = rabbit;
 			len = 0;
 		}
+		++len;
 	}
 	return 0;
 }
