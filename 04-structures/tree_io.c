@@ -79,10 +79,7 @@ struct tree_t *tree_read(size_t n) { return NULL; }
 
 int tree_free(struct tree_t *top) {
 	struct tree_t *tmp;
-	struct stack_t *stack;
-	if (!top)
-		return 0;
-	stack = NULL;
+	struct stack_t *stack = NULL;
 	while (1) {
 		if (top->left) {
 			if (top->right) {
