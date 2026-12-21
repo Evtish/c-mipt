@@ -1,3 +1,5 @@
+#include <assert.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,21 +22,36 @@ struct tree_t *stack_pop(struct stack_t **top);
 void stack_remove(struct stack_t **top);
 void stack_free(struct stack_t **top);
 
-struct tree_t *tree_read(size_t n);
+unsigned char *tree_read_topology(size_t n); // n - doubled amount of tree nodes
+struct tree_t *tree_read_data(size_t n, const unsigned char *topology);
 int tree_free(struct tree_t *top);
 int tree_print_preorder(const struct tree_t *top);
 
 int main(void) {
+	size_t n, topology_n;
+	unsigned char *topology;
 	struct tree_t *tree;
-	size_t n;
 	if (scanf("%zu", &n) != 1) {
 		fputs("Invalid amount of nodes. Input one non-negative integer\n",
 			  stderr);
 		return 1;
 	}
-	if (!(tree = tree_read(n))) {
-		perror("tree_read");
-		tree_free(tree);
+	topology_n = 2 * n;
+	if (!(topology = tree_read_topology(topology_n))) {
+		if (errno)
+			perror("tree_read_topology");
+		else
+			fputs("Invalid tree topology. Correct input can contain only ones "
+				  "and zeros separated by spaces. Each bracket has to be "
+				  "closed\n",
+				  stderr);
+		return 1;
+	}
+	if (!(tree = tree_read_data(n, topology))) {
+		if (errno)
+			perror("tree_read_data");
+		else
+			fprintf(stderr, "Invalid tree data. Input %zu integer(s)\n", n);
 		return 1;
 	}
 	if (tree_print_preorder(tree) == -1) {
@@ -42,6 +59,7 @@ int main(void) {
 		tree_free(tree);
 		return 1;
 	}
+	free(topology);
 	tree_free(tree);
 	return 0;
 }
@@ -75,7 +93,82 @@ void stack_free(struct stack_t **top) {
 		stack_remove(top);
 }
 
-struct tree_t *tree_read(size_t n) { return NULL; }
+unsigned char *tree_read_topology(size_t n) {
+	size_t acc;
+	unsigned char *topology = calloc(n, sizeof(*topology));
+	if (!topology)
+		return NULL;
+	acc = 0;
+	for (size_t i = 0; i < n; ++i) {
+		if (scanf("%hhu", &topology[i]) != 1) {
+			free(topology);
+			return NULL;
+		}
+		if (topology[i] == 1)
+			++acc;
+		else if (topology[i] == 0)
+			--acc;
+		else {
+			free(topology);
+			return NULL;
+		}
+	}
+	if (acc != 0) {
+		free(topology);
+		return NULL;
+	}
+	return topology;
+}
+
+struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
+	int errsv;
+	size_t acc = 0;
+	struct stack_t *stack = NULL;
+	struct tree_t *top = NULL, *node = top;
+	for (size_t i = 0; i < n - 1; ++i) {
+		if (!topology[i]) {
+			if (node != top) {
+				assert(stack);
+				node = stack_pop(&stack);
+				--acc; // TODO: Maybe i should decrease it even if node == top?
+			}
+			continue;
+		}
+		node = calloc(1, sizeof(*node));
+		if (!node) {
+			errsv = errno;
+			stack_free(&stack);
+			tree_free(top);
+			errno = errsv;
+			return NULL;
+		}
+		if (!top)
+			top = node;
+		if (scanf("%d", &(node->data)) != 1) {
+			stack_free(&stack);
+			tree_free(top);
+			return NULL;
+		}
+		if (node != top) {
+			// TODO: Fix that top is popping out of stack and stack becomes
+			// empty.
+			assert(stack);
+			if (acc)
+				stack->data->left = node;
+			else
+				stack->data->right = node;
+		}
+		if (!topology[i + 1])
+			continue;
+		++acc;
+		if (stack_push(&stack, node) == -1) {
+			stack_free(&stack);
+			tree_free(top);
+			return NULL;
+		}
+	}
+	return top;
+}
 
 int tree_free(struct tree_t *top) {
 	struct tree_t *tmp;
