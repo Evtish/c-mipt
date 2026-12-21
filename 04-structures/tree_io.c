@@ -121,16 +121,22 @@ unsigned char *tree_read_topology(size_t n) {
 }
 
 struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
-	int errsv;
-	size_t acc = 0;
+	int errsv, step_up = 0;
 	struct stack_t *stack = NULL;
 	struct tree_t *top = NULL, *node = top;
-	for (size_t i = 0; i < n - 1; ++i) {
+	for (size_t i = 0; i < 2 * n; ++i) {
 		if (!topology[i]) {
-			if (node != top) {
+#if 0
+			if (step_up) {
+#else
+			if (i >= 2 * n - 1 || !topology[i + 1] ||
+				(stack->data->left && stack->data->right)) {
+#endif
+#if 0
 				assert(stack);
-				node = stack_pop(&stack);
-				--acc; // TODO: Maybe i should decrease it even if node == top?
+#endif
+				stack_remove(&stack);
+				step_up = 1;
 			}
 			continue;
 		}
@@ -150,23 +156,34 @@ struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
 			return NULL;
 		}
 		if (node != top) {
-			// TODO: Fix that top is popping out of stack and stack becomes
-			// empty.
 			assert(stack);
-			if (acc)
-				stack->data->left = node;
-			else
+			if (step_up) {
 				stack->data->right = node;
+				step_up = 0;
+			} else
+				stack->data->left = node;
 		}
-		if (!topology[i + 1])
+		if (!topology[i + 1]) {
+			step_up = 1;
+			++i;
 			continue;
-		++acc;
+		}
 		if (stack_push(&stack, node) == -1) {
 			stack_free(&stack);
 			tree_free(top);
 			return NULL;
 		}
 	}
+#if 0
+	stack_remove(&stack);
+	stack_remove(&stack);
+#endif
+#if 0
+	assert(!stack);
+#else
+	printf("%p\t%p\t%d\n", (void *)(stack->data->left),
+		   (void *)(stack->data->right), stack->data->data);
+#endif
 	return top;
 }
 
