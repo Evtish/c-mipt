@@ -39,7 +39,7 @@ int main(void) {
 		return 1;
 	}
 	topology_n = 2 * n;
-	if (!(topology = tree_read_topology(topology_n))) {
+	if (!(topology = tree_read_topology(topology_n)) && topology_n > 0) {
 		if (errno)
 			perror("tree_read_topology");
 		else
@@ -49,15 +49,17 @@ int main(void) {
 				  stderr);
 		return 1;
 	}
-	if (!(tree = tree_read_data(topology_n, topology))) {
+	if (!(tree = tree_read_data(topology_n, topology)) && topology_n > 0) {
 		if (errno)
 			perror("tree_read_data");
 		else
 			fprintf(stderr, "Invalid tree data. Input %zu integer(s)\n", n);
+		free(topology);
 		return 1;
 	}
 	if (tree_print_preorder(tree) == -1) {
 		perror("tree_print_preorder");
+		free(topology);
 		tree_free(tree);
 		return 1;
 	}
@@ -108,9 +110,13 @@ unsigned char *tree_read_topology(size_t n) {
 		}
 		if (topology[i] == 1)
 			++acc;
-		else if (topology[i] == 0)
+		else if (topology[i] == 0) {
+			if (acc <= 0) {
+				free(topology);
+				return NULL;
+			}
 			--acc;
-		else {
+		} else {
 			free(topology);
 			return NULL;
 		}
@@ -125,11 +131,17 @@ unsigned char *tree_read_topology(size_t n) {
 struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
 	int errsv = 0;
 	struct stack_t *stack = NULL;
-	struct tree_t *top = NULL, *node = top;
+	struct tree_t *top = NULL, *node = NULL;
 	for (size_t i = 0; i < n; ++i) {
 		if (!topology[i]) {
-			assert(i > 0);
-			if ((!topology[i - 1] && stack->next) || i >= n - 1) {
+			assert(stack);
+			if (i >= n - 1 || !topology[i + 1]) {
+				stack_remove(&stack);
+			}
+			while (stack) {
+				assert(stack->data);
+				if (!stack->data->right)
+					break;
 				stack_remove(&stack);
 			}
 			continue;
@@ -142,53 +154,44 @@ struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
 			errno = errsv;
 			return NULL;
 		}
+		if (!top)
+			top = node;
 		if (scanf("%d", &(node->data)) != 1) {
 			stack_free(&stack);
 			tree_free(top);
 			return NULL;
 		}
-		if (!top)
-			top = node;
 		if (node != top) {
-			assert(i > 0);
 			assert(stack);
+			assert(i > 0);
 			if (topology[i - 1])
 				stack->data->left = node;
-			else // On the previous step we went up meaning the left subtree is
-				 // done.
+			else // It means on the previous step we completed the left subtree.
 				stack->data->right = node;
 		}
-		assert(i < n - 1);
-		if (!topology[i + 1])
-			continue;
 		if (stack_push(&stack, node) == -1) {
 			stack_free(&stack);
 			tree_free(top);
 			return NULL;
 		}
 	}
-#if 0
-	stack_remove(&stack);
-	stack_remove(&stack);
-#endif
-#if 1
 	assert(!stack);
-#else
-	printf("%p\t%p\t%d\n", (void *)(stack->data->left),
-		   (void *)(stack->data->right), stack->data->data);
-#endif
 	return top;
 }
 
 int tree_free(struct tree_t *top) {
 	struct tree_t *tmp;
-	struct stack_t *stack = NULL;
+	struct stack_t *stack;
+	if (!top)
+		return 0;
+	stack = NULL;
 	while (1) {
 		if (top->left) {
 			if (top->right) {
 				if (stack_push(&stack, top->right) == -1) {
 					stack_free(&stack);
-					return -1; // NOTE: This is kinda dumb.
+					return -1; // NOTE: Is it kinda dumb to return an error in a
+							   // function that is called on other errors?
 				}
 			}
 			tmp = top->left;
