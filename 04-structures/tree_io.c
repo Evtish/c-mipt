@@ -23,7 +23,9 @@ void stack_remove(struct stack_t **top);
 void stack_free(struct stack_t **top);
 
 unsigned char *tree_read_topology(size_t n); // n - doubled amount of tree nodes
-struct tree_t *tree_read_data(size_t n, const unsigned char *topology);
+struct tree_t *tree_read_data(
+	size_t n,
+	const unsigned char *topology); // n - doubled amount of tree nodes
 int tree_free(struct tree_t *top);
 int tree_print_preorder(const struct tree_t *top);
 
@@ -47,7 +49,7 @@ int main(void) {
 				  stderr);
 		return 1;
 	}
-	if (!(tree = tree_read_data(n, topology))) {
+	if (!(tree = tree_read_data(topology_n, topology))) {
 		if (errno)
 			perror("tree_read_data");
 		else
@@ -121,22 +123,14 @@ unsigned char *tree_read_topology(size_t n) {
 }
 
 struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
-	int errsv, step_up = 0;
+	int errsv = 0;
 	struct stack_t *stack = NULL;
 	struct tree_t *top = NULL, *node = top;
-	for (size_t i = 0; i < 2 * n; ++i) {
+	for (size_t i = 0; i < n; ++i) {
 		if (!topology[i]) {
-#if 0
-			if (step_up) {
-#else
-			if (i >= 2 * n - 1 || !topology[i + 1] ||
-				(stack->data->left && stack->data->right)) {
-#endif
-#if 0
-				assert(stack);
-#endif
+			assert(i > 0);
+			if ((!topology[i - 1] && stack->next) || i >= n - 1) {
 				stack_remove(&stack);
-				step_up = 1;
 			}
 			continue;
 		}
@@ -148,26 +142,25 @@ struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
 			errno = errsv;
 			return NULL;
 		}
-		if (!top)
-			top = node;
 		if (scanf("%d", &(node->data)) != 1) {
 			stack_free(&stack);
 			tree_free(top);
 			return NULL;
 		}
+		if (!top)
+			top = node;
 		if (node != top) {
+			assert(i > 0);
 			assert(stack);
-			if (step_up) {
-				stack->data->right = node;
-				step_up = 0;
-			} else
+			if (topology[i - 1])
 				stack->data->left = node;
+			else // On the previous step we went up meaning the left subtree is
+				 // done.
+				stack->data->right = node;
 		}
-		if (!topology[i + 1]) {
-			step_up = 1;
-			++i;
+		assert(i < n - 1);
+		if (!topology[i + 1])
 			continue;
-		}
 		if (stack_push(&stack, node) == -1) {
 			stack_free(&stack);
 			tree_free(top);
@@ -178,7 +171,7 @@ struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
 	stack_remove(&stack);
 	stack_remove(&stack);
 #endif
-#if 0
+#if 1
 	assert(!stack);
 #else
 	printf("%p\t%p\t%d\n", (void *)(stack->data->left),
