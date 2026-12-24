@@ -139,7 +139,10 @@ struct tree_t *tree_read(size_t n, const int *preorder, const int *inorder) {
 		top->data = preorder[0];
 		return top;
 	}
-	// TODO: Make it works when there are multiple equivalent elements.
+	// TODO: Make it works when there are multiple equivalent elements. Example:
+	// 5
+	// 4 2 2 0 1
+	// 1 4 2 2 0
 	for (top_idx = 0; top_idx < n; ++top_idx)
 		if (inorder[top_idx] == preorder[0])
 			break;
