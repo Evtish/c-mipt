@@ -214,44 +214,6 @@ int tree_free(struct tree_t *top) {
 	return 0;
 }
 
-#if 0
-int tree_print_postorder(struct tree_t *top) {
-	struct stack_t *stack1, *stack2;
-	if (!top)
-		return 0;
-	stack1 = stack2 = NULL;
-	if (stack_push(&stack1, top) == -1)
-		return -1;
-	while (stack1) {
-		top = stack_pop(&stack1);
-		if (!top)
-			continue;
-		if (stack_push(&stack2, top) == -1) {
-			stack_free(&stack1);
-			stack_free(&stack2);
-			return -1;
-		}
-		if (stack_push(&stack1, top->left) == -1) {
-			stack_free(&stack1);
-			stack_free(&stack2);
-			return -1;
-		}
-		if (stack_push(&stack1, top->right) == -1) {
-			stack_free(&stack1);
-			stack_free(&stack2);
-			return -1;
-		}
-	}
-	assert(!stack1);
-	while (stack2) {
-		top = stack_pop(&stack2);
-		printf("%d ", top->data);
-	}
-	assert(!stack2);
-	fputc('\n', stdout);
-	return 0;
-}
-#else
 int tree_print_postorder(struct tree_t *top) {
 	struct stack_t *stack1, *stack2;
 	if (!top)
@@ -288,4 +250,3 @@ int tree_print_postorder(struct tree_t *top) {
 	fputc('\n', stdout);
 	return 0;
 }
-#endif
