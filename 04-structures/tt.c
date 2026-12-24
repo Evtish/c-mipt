@@ -67,7 +67,12 @@ int main(void) {
 		return 1;
 	}
 	if (!(tree = tree_read(n, preorder, inorder)) && n > 0) {
-		perror("tree_read");
+		if (errno)
+			perror("tree_read");
+		else
+			fputs("Invalid traversals. Every element in one traversal must "
+				  "have a pair in the other one\n",
+				  stderr);
 		free(inorder);
 		free(preorder);
 		return 1;
@@ -146,6 +151,10 @@ struct tree_t *tree_read(size_t n, const int *preorder, const int *inorder) {
 	for (top_idx = 0; top_idx < n; ++top_idx)
 		if (inorder[top_idx] == preorder[0])
 			break;
+	// TODO: Make this check more accurate. Maybe even move it to another
+	// function that will be called before tree_read.
+	if (inorder[top_idx] != preorder[0])
+		return NULL;
 	top = tree_read(1, preorder, inorder + top_idx);
 	if (!top) {
 		errsv = errno;
