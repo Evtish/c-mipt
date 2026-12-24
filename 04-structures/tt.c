@@ -51,23 +51,26 @@ int main(void) {
 			  stderr);
 		return 1;
 	}
+	errno = 0;
 	if (!(preorder = tree_read_traversal(n)) && n > 0) {
-		if (errno)
+		if (errno > 0)
 			perror("tree_read_traversal");
 		else
 			fprintf(stderr, "Invalid tree data. Input %zu integer(s)\n", n);
 		return 1;
 	}
+	errno = 0;
 	if (!(inorder = tree_read_traversal(n)) && n > 0) {
-		if (errno)
+		if (errno > 0)
 			perror("tree_read_traversal");
 		else
 			fprintf(stderr, "Invalid tree data. Input %zu integer(s)\n", n);
 		free(preorder);
 		return 1;
 	}
+	errno = 0;
 	if (!(tree = tree_read(n, preorder, inorder)) && n > 0) {
-		if (errno)
+		if (errno > 0)
 			perror("tree_read");
 		else
 			fputs("Invalid traversals. Every element in one traversal must "
@@ -137,7 +140,8 @@ struct tree_t *tree_read(size_t n, const int *preorder, const int *inorder) {
 	if (n <= 0)
 		return NULL;
 	else if (n == 1) {
-		assert(preorder[0] == inorder[0]);
+		if (preorder[0] != inorder[0])
+			return NULL;
 		top = calloc(1, sizeof(*top));
 		if (!top)
 			return NULL;
