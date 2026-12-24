@@ -1,13 +1,14 @@
 #include <assert.h>
 #include <errno.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 struct tree_t {
 	struct tree_t *left, *right;
 #if 0
-	size_t width, height;
+	size_t width, height; // TODO.
 #endif
 	int data;
 };
@@ -22,12 +23,15 @@ struct tree_t *stack_pop(struct stack_t **top);
 void stack_remove(struct stack_t **top);
 void stack_free(struct stack_t **top);
 
+size_t tree_get_topology_n(size_t n);
 unsigned char *tree_read_topology(size_t n); // n - doubled amount of tree nodes
 struct tree_t *tree_read_data(
 	size_t n,
 	const unsigned char *topology); // n - doubled amount of tree nodes
 int tree_free(struct tree_t *top);
-int tree_print_preorder(const struct tree_t *top);
+int tree_print_preorder(struct tree_t *top);
+int tree_print_inorder(struct tree_t *top);
+int tree_print_postorder(struct tree_t *top);
 
 int main(void) {
 	size_t n, topology_n;
@@ -38,12 +42,17 @@ int main(void) {
 			  stderr);
 		return 1;
 	}
-	topology_n = 2 * n;
+	if (!(topology_n = tree_get_topology_n(n)) && n > 0) {
+		fputs("Amount of nodes is too big. Length of topology will overflow\n",
+			  stderr);
+		return -1;
+	}
 	if (!(topology = tree_read_topology(topology_n)) && topology_n > 0) {
 		if (errno)
 			perror("tree_read_topology");
 		else
-			fputs("Invalid tree topology. Correct input can contain only ones "
+			fputs("Invalid tree topology. Correct input can contain only "
+				  "ones "
 				  "and zeros separated by spaces. Each bracket has to be "
 				  "closed\n",
 				  stderr);
@@ -59,6 +68,18 @@ int main(void) {
 	}
 	if (tree_print_preorder(tree) == -1) {
 		perror("tree_print_preorder");
+		free(topology);
+		tree_free(tree);
+		return 1;
+	}
+	if (tree_print_inorder(tree) == -1) {
+		perror("tree_print_inorder");
+		free(topology);
+		tree_free(tree);
+		return 1;
+	}
+	if (tree_print_postorder(tree) == -1) {
+		perror("tree_print_postorder");
 		free(topology);
 		tree_free(tree);
 		return 1;
@@ -95,6 +116,12 @@ void stack_remove(struct stack_t **top) {
 void stack_free(struct stack_t **top) {
 	while (*top)
 		stack_remove(top);
+}
+
+size_t tree_get_topology_n(size_t n) {
+	if (n > SIZE_MAX / 2)
+		return 0;
+	return 2 * n;
 }
 
 unsigned char *tree_read_topology(size_t n) {
@@ -166,7 +193,8 @@ struct tree_t *tree_read_data(size_t n, const unsigned char *topology) {
 			assert(i > 0);
 			if (topology[i - 1])
 				stack->data->left = node;
-			else // It means on the previous step we completed the left subtree.
+			else // It means on the previous step we completed the left
+				 // subtree.
 				stack->data->right = node;
 		}
 		if (stack_push(&stack, node) == -1) {
@@ -190,8 +218,9 @@ int tree_free(struct tree_t *top) {
 			if (top->right) {
 				if (stack_push(&stack, top->right) == -1) {
 					stack_free(&stack);
-					return -1; // NOTE: Is it kinda dumb to return an error in a
-							   // function that is called on other errors?
+					return -1; // NOTE: Is it kinda dumb to return an error
+							   // in a function that is called on other
+							   // errors?
 				}
 			}
 			tmp = top->left;
@@ -208,10 +237,38 @@ int tree_free(struct tree_t *top) {
 			top = stack_pop(&stack);
 		}
 	}
+	assert(!stack);
 	return 0;
 }
 
-int tree_print_preorder(const struct tree_t *top) {
+#if 0
+int tree_print_preorder(struct tree_t *top) {
+	struct stack_t *stack;
+	if (!top)
+		return 0;
+	stack = NULL;
+	if (stack_push(&stack, top) == -1)
+		return -1;
+	while (stack) {
+		top = stack_pop(&stack);
+		if (!top)
+			continue;
+		printf("%d ", top->data);
+		if (stack_push(&stack, top->right) == -1) {
+			stack_free(&stack);
+			return -1;
+		}
+		if (stack_push(&stack, top->left) == -1) {
+			stack_free(&stack);
+			return -1;
+		}
+	}
+	assert(!stack);
+	fputc('\n', stdout);
+	return 0;
+}
+#else
+int tree_print_preorder(struct tree_t *top) {
 	struct stack_t *stack;
 	if (!top)
 		return 0;
@@ -234,6 +291,108 @@ int tree_print_preorder(const struct tree_t *top) {
 			top = stack_pop(&stack);
 		}
 	}
+	assert(!stack);
 	fputc('\n', stdout);
 	return 0;
 }
+#endif
+
+// TODO: Morris traversal algorithm.
+int tree_print_inorder(struct tree_t *top) {
+	struct stack_t *stack;
+	if (!top)
+		return 0;
+	stack = NULL;
+	while (stack || top) {
+		while (top) {
+			if (stack_push(&stack, top) == -1) {
+				stack_free(&stack);
+				return -1;
+			}
+			top = top->left;
+		}
+		top = stack_pop(&stack);
+		assert(top);
+		printf("%d ", top->data);
+		top = top->right;
+	}
+	assert(!stack);
+	fputc('\n', stdout);
+	return 0;
+}
+
+#if 0
+int tree_print_postorder(struct tree_t *top) {
+	struct stack_t *stack1, *stack2;
+	if (!top)
+		return 0;
+	stack1 = stack2 = NULL;
+	if (stack_push(&stack1, top) == -1)
+		return -1;
+	while (stack1) {
+		top = stack_pop(&stack1);
+		if (!top)
+			continue;
+		if (stack_push(&stack2, top) == -1) {
+			stack_free(&stack1);
+			stack_free(&stack2);
+			return -1;
+		}
+		if (stack_push(&stack1, top->left) == -1) {
+			stack_free(&stack1);
+			stack_free(&stack2);
+			return -1;
+		}
+		if (stack_push(&stack1, top->right) == -1) {
+			stack_free(&stack1);
+			stack_free(&stack2);
+			return -1;
+		}
+	}
+	assert(!stack1);
+	while (stack2) {
+		top = stack_pop(&stack2);
+		printf("%d ", top->data);
+	}
+	assert(!stack2);
+	fputc('\n', stdout);
+	return 0;
+}
+#else
+int tree_print_postorder(struct tree_t *top) {
+	struct stack_t *stack1, *stack2;
+	if (!top)
+		return 0;
+	stack1 = stack2 = NULL;
+	while (1) {
+		if (stack_push(&stack2, top) == -1) {
+			stack_free(&stack1);
+			stack_free(&stack2);
+			return -1;
+		}
+		if (top->right) {
+			if (top->left) {
+				if (stack_push(&stack1, top->left) == -1) {
+					stack_free(&stack1);
+					return -1;
+				}
+			}
+			top = top->right;
+		} else if (top->left) {
+			top = top->left;
+		} else {
+			if (!stack1)
+				break;
+			top = stack_pop(&stack1);
+		}
+	}
+	assert(!stack1);
+	while (stack2) {
+		printf("%d ", stack2->data->data);
+		stack_remove(&stack2);
+	}
+	assert(!stack2);
+	fputc('\n', stdout);
+	return 0;
+}
+#endif
